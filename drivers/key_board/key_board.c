@@ -174,6 +174,7 @@ void key_board_handler() {
             delete_txt_on_shift();
             key_board.index_of_shift = -1;
             if(key_board.keyboard_map[scan_code] == '\b'){
+                port_byte_out(0x20, 0x20);
                 return;
             }
         }

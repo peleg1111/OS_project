@@ -148,7 +148,7 @@ void read_RTC(){
 
     port_byte_out(0x70, 0x04);
     int hours = port_byte_in(0x71);
-    hours = 10 * (hours / 16) + (hours & 0x0F);
+    hours = 10 * (hours / 16) + (hours & 0x0F) -1;//לפי שעון חורף
 
     hours = (hours + 3) % 24; // תיקון איזור זמן(הזמן של לוח האם לא הולך לפי שעון ישראל)
 

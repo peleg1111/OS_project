@@ -1,5 +1,5 @@
-#ifndef CONST_H
-#define CONST_H
+#ifndef STDIO_H
+#define STDIO_H
 
 #include "thread.h"
 
@@ -8,6 +8,7 @@ typedef __builtin_va_list va_list;
 #define va_start(v,l) __builtin_va_start(v,l)
 #define va_arg(v,l)   __builtin_va_arg(v,l)
 #define va_end(v)     __builtin_va_end(v)
+
 
 // קבועי מערכת
 #define true 1
@@ -55,10 +56,12 @@ typedef __builtin_va_list va_list;
 #define YELLOW_ON_BLACK 0x0E        // צהוב
 #define WHITE_ON_BLACK 0x0F         // לבן בוהק
 #define DEFAULT_COLOR 0x07 // צבע ברירת מחדל (אפור בהיר על שחור)
+#define RED_ON_WHITE 0xF4
 // הצהרות לפונקציות
 
 // פעולות להדפסה למסך
 void printf(char* format, ...);
+void _printf(char* format, va_list args);
 void print_float(float num , int precision);
 void print_char(char c);
 void print_int(int n);
@@ -68,10 +71,9 @@ void print_hex(unsigned int pointer);
 //    פעולות עזר למחרוזות
 int in_str(char* str , char c);
 int len(char* str);
-int countChar(char* str , char c);
 int replace(char* str, char to_replace, char new_val);
 int strcmp(unsigned char* s1, char* s2);
-int start_with(char* str, char* prefix);
+int starts_with(char* str, char* prefix);
 int split(char* str, char c,char* parts[]);
 char* strip(char* str);
 unsigned int intStr_to_int(char* str);
@@ -112,31 +114,6 @@ typedef struct {
 extern Print_info print_info;
 
 
-
-typedef enum
-{
-    Kernel_shell = 0, // הקרנל מנהל את המסך
-    User_shell = 1, // המשתמש מנהל את המסך
-    Writing_shell = 2 // בשביל כתיבה לקבצים
-
-} Shell_state;
-
-typedef struct
-{
-    unsigned int id;
-    int cursor_pos;
-    volatile unsigned short *video;
-    int cur_color;
-    char driver_name[20];
-    int last_pos;
-    int current_view_row; // השורה שאותה אנחנו רואים כרגע בראש המסך
-    int last_header_pos;
-    unsigned short *terminal_buffer; // חוצץ ששומר את כל הטקסט (תו + צבע)
-    unsigned short buffer_row_offset;
-    int text_offset;
-    Shell_state state;
-
-} Shell_window;
 
 #define yield __asm__ __volatile__("int $0x81")
 #define uint32 unsigned int

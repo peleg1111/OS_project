@@ -17,7 +17,7 @@
 #define gb4 gb1 * 4 // 4 GB
 
 #define kernel_limit gb1
-
+#define MAX_THREADS_IN_TOTAL 1024
 // יישור ל 8 בתים
 #define ALIGN8(sz) (((sz) + 7) & ~7)
 
@@ -84,7 +84,7 @@ int map_page(unsigned int virtual_addr, unsigned int is_user);
 void unmap(unsigned int virtual_addr);
 
 void memset(void *ptr, int value, unsigned int size);
-void memcopy(void *target, void *source, unsigned int size);
+void memcpy(void *target, void *source, unsigned int size);
 unsigned int calc_heap_size(Heap_header* heap);
 
 extern Heap_header* user_heap_start_block;
@@ -101,6 +101,12 @@ extern Heap_header* kernel_heap_start_block;
         }\
     } while (0)
 
+typedef struct stack_entery{
+    char is_free;
+    char data[kb4 - 1];
+} stack_entery;
 
+void* alloc_stack();
+void free_stack(void* stack);
 
 #endif

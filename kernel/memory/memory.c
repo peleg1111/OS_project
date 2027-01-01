@@ -8,7 +8,7 @@ extern int kernel_end;
 
 Page_entry page_tables[1024][1024] __attribute__((aligned(4096))); 
 Page_entry page_directory[1024] __attribute__((aligned(4096)));
-
+stack_entery* stacks_for_threads;
 
 Heap_header *user_heap_start_block = null;
 unsigned int user_heap_start = (unsigned int)&kernel_end;
@@ -40,13 +40,22 @@ void paging_init() {
         page_directory[i].bits.frame = (unsigned int)page_tables[i] >> 12 ;
         page_directory[i].bits.user_supervisor = 1;
 
-        if( i <= kernel_pages_to_map ){            
+        if( i <= kernel_pages_to_map - 1 ){            
             for (int j = 0; j < 1024; j++)
             {
                 page_tables[i][j].bits.present = 1;
                 page_tables[i][j].bits.read_write = 1;
                 page_tables[i][j].bits.frame = i * 1024 + j;
                 page_tables[i][j].bits.user_supervisor = 0;
+            }
+        }
+        else if(i <= kernel_pages_to_map){
+            for (int j = 0; j < 1024; j++)
+            {
+                page_tables[i][j].bits.present = 1;
+                page_tables[i][j].bits.read_write = 1;
+                page_tables[i][j].bits.frame = i * 1024 + j;
+                page_tables[i][j].bits.user_supervisor = 1;
             }
         }
 
@@ -56,6 +65,7 @@ void paging_init() {
                 page_tables[i][j].value = 0;
             }
         }
+
     }
 
     // recursive paging
@@ -78,7 +88,28 @@ void paging_init() {
         : "r"(page_directory) // משתנה קלט
         : "eax"               // eax נהרס התוכן של 
     );
+    stacks_for_threads = (stack_entery*)(kernel_limit - kb4 * MAX_THREADS_IN_TOTAL);
+    memset(stacks_for_threads, 0 ,kb4 * MAX_THREADS_IN_TOTAL);
+}
 
+void memory_init()
+{
+    physical_memory_init();
+    paging_init();
+
+    //סוף הקרנל
+    unsigned int addr = (((unsigned int)&kernel_end) & 0xFFFFF000) + kb4;
+    unsigned int header_sz = ALIGN8(sizeof(Heap_header));
+
+    kernel_heap_start_block = (Heap_header *)addr;
+    kernel_heap_start_block->is_free = 1;
+    kernel_heap_start_block->prev = null;
+    kernel_heap_start_block->next = null;
+    kernel_heap_start_block->size = kernel_limit - addr - header_sz;
+
+    add_vma(&(vma_list) ,0x0, addr, 0xF, "kernel");
+    add_vma(&(vma_list), addr, kernel_limit, 0xF, "kernel_heap");
+    add_vma(&(vma_list), user_heap_start_addr, user_heap_start_addr + 1, 0xf, "user_heap");
 }
 
 
@@ -154,6 +185,11 @@ void *kmalloc(unsigned int size)
     {
         if (current->is_free)
         {
+            // בדיקה האם יש מספיק זיכרון בתחום של הקרנל
+            if ((unsigned int)current + total_size > kernel_limit - kb4 * MAX_THREADS_IN_TOTAL)
+            {
+                return null;
+            }
             // בלוק שמתאים בדיוק לגודל
             if (current->size >= size && current->size < total_size + header_size)
             {
@@ -190,12 +226,12 @@ void *kmalloc(unsigned int size)
 
 void *_malloc(unsigned int size, Thread_list* th)
 {
-    if(th && th->thread && th->thread->process == kernel_processe){
+    if(th && th->thread && th->thread->process == kernel_process){
         return kmalloc(size);
     }
 
     unsigned int header_size = ALIGN8(sizeof(Heap_header));
-    if (size == 0 || size > (0xFFFFFFFF - header_size - 8))
+    if (size == 0 || size > (user_heap_limit - header_size - 8))
     {
         return null;
     }
@@ -313,26 +349,6 @@ void* malloc(unsigned int size){
    return _malloc(size , th_list);
 }
 
-
-void memory_init()
-{
-    physical_memory_init();
-    paging_init();
-
-    //סוף הקרנל
-    unsigned int addr = (((unsigned int)&kernel_end) & 0xFFFFF000) + kb4;
-    unsigned int header_sz = ALIGN8(sizeof(Heap_header));
-
-    kernel_heap_start_block = (Heap_header *)addr;
-    kernel_heap_start_block->is_free = 1;
-    kernel_heap_start_block->prev = null;
-    kernel_heap_start_block->next = null;
-    kernel_heap_start_block->size = kernel_limit - addr - header_sz;
-
-    add_vma(&(vma_list) ,0x0, addr, 0xF, "kernel");
-    add_vma(&(vma_list), addr, kernel_limit, 0xF, "kernel_heap");
-    add_vma(&(vma_list), user_heap_start_addr, user_heap_start_addr + 1, 0xf, "user_heap");
-}
 
 
 void __free(void *ptr , Thread_list* th)
@@ -463,7 +479,7 @@ void *realloc(void *ptr, unsigned int size)
 
     if(addr == null) return null;
 
-    memcopy(addr , ptr , min(size , block->size));
+    memcpy(addr , ptr , min(size , block->size));
     free(ptr);
     return addr;
 }
@@ -478,12 +494,12 @@ void memset(void* ptr , int value, unsigned int size)
 }
 
 
-void memcopy(void *target, void *source, unsigned int size)
+void memcpy(void *target, void *source, unsigned int size)
 {
     char *ptr = (char *)target;
     char *s = (char *)source;
 
-    for (int i = 0; i < size; i++)
+    for (unsigned int i = 0; i < size; i++)
     {
         ptr[i] = s[i];
     }
@@ -501,6 +517,23 @@ unsigned int calc_heap_size(Heap_header* heap){
     }
     return size;
     
+}
+
+
+void* alloc_stack(){
+    for(int i = 0; i< MAX_THREADS_IN_TOTAL;i++){
+        if(stacks_for_threads[i].is_free == 0){
+            stacks_for_threads[i].is_free = 1;
+            return &(stacks_for_threads[i]);
+        }
+    }
+    return null;
+}
+
+void free_stack(void* stack){
+    if(stack == null)return;
+    stack_entery* st = (stack_entery*)stack;
+    st->is_free = 0;
 }
 
 

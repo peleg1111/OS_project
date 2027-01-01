@@ -63,6 +63,8 @@ page_fault_wrapper:
     mov ax, 0x10            ; Kernel Data Segment
     mov ds, ax
     mov es, ax
+    mov fs, ax
+    mov ds, ax
 
     push esp
     call page_fault_handler

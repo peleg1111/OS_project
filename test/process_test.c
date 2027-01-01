@@ -301,7 +301,7 @@ void test_process_create()
     check(p->pde_physical_address != 0 && p->pde_physical_address != me->pde_physical_address,
           "New process has its own page directory");
     check(get_process_by_id(id) == p, "get_process_by_id finds the process");
-    check(kill_process(kernel_processe) == 0, "The kernel process cannot be killed");
+    check(kill_process(kernel_process) == 0, "The kernel process cannot be killed");
 
     start_thread(t);
     join_thread(t);

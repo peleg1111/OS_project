@@ -2,4 +2,4 @@ bin/
 *.o
 *.bin
 .vscode/
-.log
+*.log

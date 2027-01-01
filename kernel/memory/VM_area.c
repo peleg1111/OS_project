@@ -96,13 +96,13 @@ void page_fault_handler(registers_t *regs)
     unsigned int addr;
     __asm__ volatile("mov %%cr2, %0" : "=r"(addr));
 
-    int present = !(regs->err_code & 0x1); // דף לא ממופה <- 0
+    int present = regs->err_code & 0x1; // דף לא ממופה <- 0
     int write = regs->err_code & 0x2;      // 1 -> ניסיון כתיבה
-    int user = regs->cs == 0x08;// 1 -> User Mode (Ring 3)
+    int kernel = regs->cs == 0x08;// 0 -> User Mode (Ring 3)
     int reserved = regs->err_code & 0x8;   // 1 -> דריסת ביטים שמורים
     int fetch = regs->err_code & 0x10;     // 1 -> ניסיון להריץ קוד
 
-    if(present){
+    if(!present){
         if (!th_list || !th_list->thread || !th_list->thread->process || !th_list->thread->process->vma)
         {
             printf("\n[PANIC] Segmentation Fault at %p! Invalid process context.\n", addr);
@@ -139,7 +139,7 @@ void page_fault_handler(registers_t *regs)
            regs->err_code,
            present ? "Page Protection Violation" : "Page Not Present",
            write ? "Write Access" : "Read Access",
-           user ? "User Mode (Ring 3)" : "Kernel Mode (Ring 0)");
+           !kernel ? "User Mode (Ring 3)" : "Kernel Mode (Ring 0)");
 
     if (reserved)
         printf(" -> Cause: Reserved bit overwritten\n");
@@ -147,7 +147,7 @@ void page_fault_handler(registers_t *regs)
         printf(" -> Cause: Instruction Fetch Exception\n");
     printf("=================================================\n");
 
-    if (user)
+    if (!kernel)
     {
         printf("Kernel: Terminating process due to SegFault.\n");
         set_current_as_dead();

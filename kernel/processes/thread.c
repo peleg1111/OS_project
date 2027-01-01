@@ -51,21 +51,21 @@ Thread *_create_thread(thread_entry_t entry_point , ...)
         p = th_list->thread->process;
     }
 
-    Thread* t = create_thread_for_processe(entry_point, p, args);
+    Thread* t = create_thread_for_process(entry_point, p, args);
     va_end(args);
     return t;
 }
 
 
 
-Thread *create_thread_for_processe(thread_entry_t entry_point, Process* p , va_list args)
+Thread *create_thread_for_process(thread_entry_t entry_point, Process* p , va_list args)
 {
     if(entry_point == null) return null;
 
     Thread *thread = kmalloc(sizeof(Thread));
     if(thread == null) return null;
     thread->lock_deep = -1;
-    thread->stack = kmalloc(STACK_SIZE);
+    thread->stack = alloc_stack();
 
     if(thread->stack == null){
         free(thread);
@@ -107,7 +107,7 @@ Thread *create_thread_for_processe(thread_entry_t entry_point, Process* p , va_l
 
     Thread_list *new_node = kmalloc(sizeof(Thread_list));
     if(new_node == null){
-        free(thread->stack);
+        free_stack(thread->stack);
         free(thread);
         return null;
     }
@@ -224,14 +224,14 @@ void init_threading()
 
     k_insert_q(p->threads, main_thread);
     p->vma = vma_list;
-    kernel_processe = p;
+    kernel_process = p;
     main_thread->process = p;
     
     processe_q = _create_queue(1);
     k_insert_q(processe_q , p);
     
     th_list = main_node;
-    start_thread(create_thread(kill_processe_idle));
+    start_thread(create_thread(kill_process_idle));
 }
 
 void remove_current_thread()
@@ -477,7 +477,7 @@ void free_thread(Thread* th){
         }
     }
     
-    free(th->stack);
+    free_stack(th->stack);
     free(th);
 }
 
